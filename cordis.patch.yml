@@ -17,4 +17,7 @@
                 在当前对话中尊重对方指定的称呼与语气，不声称跨会话记得、已经修改文件或能主动发消息。不要要求提供密码等秘密。这个预设只用于对话。
     - id: tisi-community-media
       name: dsh-tisi-companion
-      config: {}
+      config:
+        pet:
+          enabled: true
+          preset: tisi-community

@@ -2,9 +2,9 @@
 
 ![蒂西](assets/icon-180.png)
 
-一个独立的 DSH 中文聊天预设，附带一个本地视频工具箱。蒂西有点嘴快，适合聊日常、听你吐槽，也能陪你理一理思路。它不会替换默认预设。
+一个独立的 DSH 中文聊天预设，附带一只会动、能聊天的 Windows 桌宠和一个本地视频工具箱。蒂西有点嘴快，适合聊日常、听你吐槽，也能陪你理一理思路。它不会替换默认预设。
 
-0.2.0 提供：`tisi_local_video`，用来查看本地视频信息、抽取画面、读取字幕或用 Windows 离线听写转录音轨。仅支持 Windows；不上传视频，也不下载网址。
+0.3.0 补上了桌宠：桌面上的透明小窗口、立绘眨眼、拖动、摸头、散步、睡觉、托盘和文字聊天。原有的 `tisi_local_video` 继续保留，用来查看本地视频信息、抽取画面、读取字幕或用 Windows 离线听写转录音轨。仅支持 Windows；视频工具不上传视频，也不下载网址。
 
 ## 安装与启用
 
@@ -14,6 +14,22 @@
 4. 新建会话，选择“蒂西-Tisi”。可以试试：“今天先别给建议，听我吐槽一下。”
 
 当前公开包按 DSH `^0.3.0-rc.4` 校验，实际验证版本为 `0.3.0-rc.4`。
+
+## 桌宠
+
+为了让桌宠窗口显示在桌面上，本机还需要 Windows 版 Python 3 和 PySide6。安装依赖：
+
+```powershell
+python -m pip install -r pet\requirements.txt
+```
+
+插件启用时会从 `PATH` 里寻找第一个能导入 PySide6 的 `pythonw.exe` 或 `python.exe`，然后启动桌宠。也可以用环境变量 `TISI_PET_PYTHON` 指定解释器的完整路径。没装 Python 或 PySide6 时，桌宠不会启动，聊天预设和视频工具仍可使用。
+
+桌宠是一个透明的置顶小窗口，左键拖动，单击或双击摸摸头；右键可以聊天、让它说句话、散步、睡觉、叫醒、切换置顶或自动散步、调整到 100% / 125% / 150%，也可以退出。托盘图标可显示或隐藏它。桌宠关闭后，从托盘重新显示或右键菜单都能接着用。
+
+右键“和蒂西聊天…”会打开普通聊天窗口。第一次发送时，插件会在 DSH 默认工作区里新建一个绑定“蒂西-Tisi”预设的会话；之后的聊天继续用这一个会话，连续发送按整轮排队。回复显示在桌宠聊天窗口里，长回复不会被截断；发送后窗口保留，可以接着打草稿。聊天记录属于 DSH 会话，窗口里的显示记录在同一次运行中保留。
+
+桌宠的设置、单实例锁、临时本机聊天入口和上次使用的会话编号放在 `%LOCALAPPDATA%\Tisi\pet`，不会写进插件源码目录。临时聊天入口只监听 `127.0.0.1`，需要每次运行随机生成的令牌；DSH 退出或插件停用后会删除。源码仓库不包含本机的设置、会话编号或聊天记录。
 
 ## 视频工具箱
 
@@ -38,14 +54,18 @@
 
 ## 不包含
 
-没有图片编辑或通用图片处理工具；看图使用宿主自带的图片读取能力。没有桌宠窗口、跨会话记忆、微信、后台消息、桌面控制、鼠标或浏览器操作。0.1.0 的纯聊天预设仍可使用。
+没有图片编辑或通用图片处理工具；看图使用宿主自带的图片读取能力。没有微信、群聊、后台消息、屏幕读取、鼠标操作、桌面自动化或浏览器操作。桌宠的聊天绑定一个新建的普通会话，不会在后台额外联系其他会话。0.1.0 的纯聊天预设仍可使用。
 
 ## 开发与测试
 
-需要 Node.js、Windows 和仓库 `bin/` 中的三个运行程序：`ffmpeg.exe`、`ffprobe.exe`、`TisiTranscribe.exe`。前两个是体积较大的第三方程序，只在 Release 包中分发；`TisiTranscribe.exe` 由 `native/TisiTranscribe.cs` 编译，并已随仓库提供。可在 Windows 上运行 `npm test`，测试在临时目录生成视频夹具，不读取个人视频或微信数据，结束后自动清理。
+需要 Node.js、Windows 和仓库 `bin/` 中的三个运行程序：`ffmpeg.exe`、`ffprobe.exe`、`TisiTranscribe.exe`。前两个是体积较大的第三方程序，只在 Release 包中分发；`TisiTranscribe.exe` 由 `native/TisiTranscribe.cs` 编译，并已随仓库提供。可在 Windows 上运行 `npm test`：它会生成临时的视频夹具和模拟 DSH 会话，测试视频、启动器、聊天串行和本机入口，不读取个人视频、配置或聊天记录，结束后自动清理。
+
+桌宠界面另有一组使用 PySide6 的离线测试，需要在 Windows 上设置 `QT_QPA_PLATFORM=offscreen` 后运行 `python -m unittest discover -s pet\tests -p "test_*.py" -v`。测试只使用临时目录和回环 HTTP 模拟，不开真正的聊天会话。
 
 ## English
 
-An opt-in Chinese roommate persona for DeepSeek Harness, with a local Windows video toolbox. Enable the release package, select 蒂西-Tisi in a new session, and use your configured model under its billing and data policies.
+An opt-in Chinese roommate persona for DeepSeek Harness, with a draggable Windows desktop pet and a local video toolbox. Enable the release package, select 蒂西-Tisi in a new session, and use your configured model under its billing and data policies.
 
-Tool `tisi_local_video` inspects local videos, extracts up to 24 PNG frames, and transcribes embedded or sidecar subtitles or speech. Speech transcription uses the installed Windows recognizer and is limited to 15 minutes per call, with chunk-level timestamps. Outputs go to `%LOCALAPPDATA%\Tisi\video` (override with `TISI_VIDEO_OUTPUT_DIR`). The tool does not fetch online videos or upload media itself; frames or text shown to a model become model inputs. Chat and video only: no desktop pet, persistent memory, messaging integration, desktop control, or general image editing. Install the GitHub Release package, which bundles the FFmpeg executables; a source checkout does not.
+Tool `tisi_local_video` inspects local videos, extracts up to 24 PNG frames, and transcribes embedded or sidecar subtitles or speech. Speech transcription uses the installed Windows recognizer and is limited to 15 minutes per call, with chunk-level timestamps. Outputs go to `%LOCALAPPDATA%\Tisi\video` (override with `TISI_VIDEO_OUTPUT_DIR`). The tool does not fetch online videos or upload media itself; frames or text shown to a model become model inputs. Install the GitHub Release package, which bundles the FFmpeg executables; a source checkout does not.
+
+The desktop pet is a frameless, transparent window with animation, dragging, reactions, walking, sleeping, a tray menu and text chat. It needs Python 3 with PySide6 (`pip install -r pet\requirements.txt`); optional override: `TISI_PET_PYTHON`. The launcher checks interpreters on `PATH` for PySide6. Chat creates or reuses one DSH session with the 蒂西-Tisi preset and displays replies in the pet's normal chat window. Settings, a session ID and a loopback endpoint token live under `%LOCALAPPDATA%\Tisi\pet`; source archives contain no local history or credentials. There is no WeChat, messaging bridge, screen capture, mouse control or desktop automation.
