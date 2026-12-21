@@ -89,12 +89,13 @@ class FakeController {
 
 test('manifest includes the pet runtime and clean launch files', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.3.0')
+  assert.equal(pkg.version, '0.4.0')
   assert.ok(pkg.files.includes('pet'))
   for (const relative of [
     'pet/index.js', 'pet/lib/config.js', 'pet/lib/chat.js', 'pet/lib/server.js',
     'pet/lib/launch.js', 'pet/requirements.txt', 'pet/app/main.py', 'pet/app/bridge.py',
     'pet/assets/idle.png', 'pet/assets/blink.png',
+    'pet/assets/walk-1.png', 'pet/assets/walk-2.png', 'pet/assets/walk-3.png', 'pet/assets/walk-4.png',
   ]) assert.equal(fs.existsSync(path.join(ROOT, relative)), true, relative)
 })
 

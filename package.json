@@ -1,6 +1,6 @@
 {
   "name": "dsh-tisi-companion",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "蒂西-Tisi · An opt-in Chinese AI roommate chat preset with a draggable desktop pet and a local Windows video toolbox for DeepSeek Harness.",
   "type": "module",
