@@ -1,10 +1,33 @@
 {
   "name": "dsh-tisi-companion",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "蒂西-Tisi · An opt-in Chinese AI roommate chat preset for DeepSeek Harness.",
+  "description": "蒂西-Tisi · An opt-in Chinese AI roommate chat preset with a local video toolbox for DeepSeek Harness.",
   "type": "module",
-  "files": ["cordis.patch.yml", "assets/icon-180.png", "assets/icon-256.png", "locale/zh.json", "locale/en.json"],
-  "exports": {"./icon":"./assets/icon-256.png", "./locale/*.json":"./locale/*.json", "./package.json":"./package.json"},
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "lib",
+    "bin",
+    "native",
+    "assets/icon-180.png",
+    "assets/icon-256.png",
+    "locale/zh.json",
+    "locale/en.json",
+    "README.md",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./icon": "./assets/icon-256.png",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test tests/video-tool.test.mjs"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
   "dsh": {"bundle":{"patch":"./cordis.patch.yml"}}
 }
