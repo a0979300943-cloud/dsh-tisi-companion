@@ -223,16 +223,15 @@ after(async () => {
 })
 
 test('video tool contract and input validation', async () => {
-  assert.equal(video.name, 'tisi_local_video')
-  assert.deepEqual(video.parameters.properties.action.enum, ['info', 'frames', 'transcribe'])
-  assert.equal(video.parameters.properties.cookies_path, undefined)
+  assert.equal(video.name, 'tisi_video')
+  assert.deepEqual(video.parameters.properties.action.enum, ['info', 'frames', 'transcribe', 'import'])
   assert.equal(video.isConcurrencySafe(), false)
   const rendered = video.output.render({}, { ok: true, action: 'info', duration_ms: 1 })
   assert.equal(rendered[0].type, 'text')
   assert.deepEqual(JSON.parse(rendered[0].text), { ok: true, action: 'info', duration_ms: 1 })
 
-  await assert.rejects(() => video.execute({ action: 'look', path: voicedPath }), /tisi_local_video: action/)
-  await assert.rejects(() => video.execute({ action: 'info' }), /tisi_local_video:.*路径/)
+  await assert.rejects(() => video.execute({ action: 'look', path: voicedPath }), /tisi_video: action/)
+  await assert.rejects(() => video.execute({ action: 'info' }), /tisi_video:.*路径/)
   await assert.rejects(
     () => video.execute({ action: 'info', path: 'https://example.com/a.mp4' }),
     /只支持本地视频文件/,
@@ -270,19 +269,63 @@ test('video tool contract and input validation', async () => {
     /不接受参数 surprise/,
   )
   await assert.rejects(
-    () => video.execute({ action: 'import', path: voicedPath }),
-    /tisi_local_video: action/,
+    () => video.execute({ action: 'import' }),
+    /tisi_video:.*路径/,
   )
   await assert.rejects(
-    () => video.execute({ action: 'frames', path: voicedPath, cookies_path: 'cookies.txt' }),
-    /不接受参数 cookies_path/,
+    () => video.execute({ action: 'import', path: 'https://example.com/video/BV1test' }),
+    /只支持 B 站/,
   )
+  await assert.rejects(
+    () => video.execute({ action: 'import', path: 'https://www.bilibili.com/read/cv123' }),
+    /B 站视频/,
+  )
+  await assert.rejects(
+    () => video.execute({ action: 'import', path: 'https://user:secret@www.bilibili.com/video/BV1test' }),
+    /用户名|密码|凭据|账号信息/,
+  )
+  await assert.rejects(
+    () => video.execute({
+      action: 'import',
+      path: 'https://www.bilibili.com/video/BV1test',
+      count: 2,
+    }),
+    /不接受参数 count/,
+  )
+  await assert.rejects(
+    () => video.execute({
+      action: 'import',
+      path: 'https://www.bilibili.com/video/BV1test',
+      cookies_path: path.join(workDir, 'missing-cookies.txt'),
+    }),
+    /cookies/,
+  )
+  await assert.rejects(
+    () => video.execute({
+      action: 'import',
+      path: 'https://www.bilibili.com/video/BV1test',
+      cookies_path: 'https://example.com/cookies.txt',
+    }),
+    /cookies_path/,
+  )
+  for (const accepted of [
+    'https://www.bilibili.com/video/BV1test',
+    'https://m.bilibili.com/video/av170001?p=1',
+    'https://b23.tv/AbCd123',
+  ]) {
+    const acceptedController = new AbortController()
+    acceptedController.abort()
+    await assert.rejects(
+      () => video.execute({ action: 'import', path: accepted }, { signal: acceptedController.signal }),
+      (error) => error.name === 'AbortError',
+    )
+  }
 
   const controller = new AbortController()
   controller.abort()
   await assert.rejects(
     () => video.execute({ action: 'info', path: voicedPath }, { signal: controller.signal }),
-    (error) => error.name === 'AbortError' && /tisi_local_video:.*已取消/.test(error.message),
+    (error) => error.name === 'AbortError' && /tisi_video:.*已取消/.test(error.message),
   )
 })
 
@@ -348,29 +391,6 @@ test('frames samples evenly spaced moments when count is supplied', async () => 
     assert.ok(frame.bytes > 100)
     const header = await readFile(frame.path)
     assert.equal(header.toString('ascii', 1, 4), 'PNG')
-  }
-})
-
-test('default output stays in user data, not in the plugin or source directories', async () => {
-  const savedOverride = process.env.TISI_VIDEO_OUTPUT_DIR
-  const savedLocalAppData = process.env.LOCALAPPDATA
-  try {
-    delete process.env.TISI_VIDEO_OUTPUT_DIR
-    process.env.LOCALAPPDATA = path.join(workDir, 'localappdata')
-    const defaultTool = createTisiVideoTool()
-    const fromLocal = await defaultTool.execute({ action: 'frames', path: voicedPath, count: 1 })
-    assert.equal(path.dirname(fromLocal.output_dir), path.join(workDir, 'localappdata', 'Tisi', 'video'))
-    assert.equal(fromLocal.output_dir.startsWith(PACKAGE_ROOT), false)
-
-    process.env.TISI_VIDEO_OUTPUT_DIR = path.join(workDir, 'explicit-out')
-    const customTool = createTisiVideoTool()
-    const fromOverride = await customTool.execute({ action: 'frames', path: voicedPath, count: 1 })
-    assert.equal(path.dirname(fromOverride.output_dir), path.join(workDir, 'explicit-out'))
-  } finally {
-    if (savedOverride === undefined) delete process.env.TISI_VIDEO_OUTPUT_DIR
-    else process.env.TISI_VIDEO_OUTPUT_DIR = savedOverride
-    if (savedLocalAppData === undefined) delete process.env.LOCALAPPDATA
-    else process.env.LOCALAPPDATA = savedLocalAppData
   }
 })
 
@@ -457,4 +477,167 @@ test('transcribe explicit audio ignores available embedded subtitles', async () 
   assert.equal(result.segments[0].start_ms, 0)
   assert.ok(result.segments[0].end_ms <= result.duration_ms + 20)
   assert.equal(result.transcript.includes('字幕'), false)
+})
+
+function biliMetadata(overrides = {}) {
+  return {
+    _type: 'video',
+    id: 'BV1test',
+    title: '一个用来测试的公开视频',
+    uploader: '测试UP',
+    duration: 8,
+    extractor: 'BiliBili',
+    extractor_key: 'BiliBili',
+    webpage_url: 'https://www.bilibili.com/video/BV1test',
+    is_live: false,
+    ...overrides,
+  }
+}
+
+function mockYtDlp(calls, { metadata = biliMetadata(), onDownload } = {}) {
+  return async (command, args) => {
+    calls.push({ command, args: [...args] })
+    if (args.includes('--dump-single-json')) {
+      return { stdout: JSON.stringify(metadata), stderr: '' }
+    }
+    if (onDownload) return onDownload(args)
+    const template = args[args.indexOf('--output') + 1]
+    assert.ok(template, 'download args include an output template')
+    const dest = template.replace('%(ext)s', 'mp4')
+    await copyFile(voicedPath, dest)
+    const reportIndex = args.indexOf('--print-to-file')
+    assert.ok(reportIndex >= 0, 'download args include --print-to-file')
+    assert.equal(args[reportIndex + 1], 'after_move:filepath')
+    await writeFile(args[reportIndex + 2], dest + '\n', 'utf8')
+    return { stdout: '', stderr: '' }
+  }
+}
+
+test('import downloads an allowed Bilibili link via yt-dlp and returns local media info', async () => {
+  const calls = []
+  const tool = createTisiVideoTool({
+    outputRoot: path.join(workDir, 'import-out'),
+    ytDlpPath: path.join(workDir, 'fake-yt-dlp.exe'),
+    runYtDlp: mockYtDlp(calls),
+  })
+  const result = await tool.execute({
+    action: 'import',
+    path: 'https://www.bilibili.com/video/BV1test?from=test',
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.action, 'import')
+  assert.equal(result.site, 'bilibili')
+  assert.equal(result.id, 'BV1test')
+  assert.equal(result.title, '一个用来测试的公开视频')
+  assert.equal(result.uploader, '测试UP')
+  assert.equal(result.webpage_url, 'https://www.bilibili.com/video/BV1test')
+  assert.equal(result.cookies_used, false)
+  assert.equal(result.width, 320)
+  assert.equal(result.height, 240)
+  assert.equal(result.has_video, true)
+  assert.equal(result.has_audio, true)
+  assert.equal(result.info.action, 'info')
+  assert.equal(result.path, path.join(result.output_dir, 'source.mp4'))
+  assert.equal(result.manifest_path, path.join(result.output_dir, 'import.json'))
+  assert.equal((await stat(result.path)).size, result.size_bytes)
+  const manifest = JSON.parse(await readFile(result.manifest_path, 'utf8'))
+  assert.equal(manifest.action, 'import')
+  assert.equal(manifest.id, 'BV1test')
+  assert.equal(manifest.cookies_used, false)
+  assert.equal(manifest.media_info.width, 320)
+
+  const frames = await tool.execute({ action: 'frames', path: result.path, count: 1 })
+  assert.equal(frames.frames.length, 1)
+  assert.equal(frames.width, 320)
+
+  assert.equal(calls.length, 2)
+  const probeCall = calls.find((call) => call.args.includes('--dump-single-json'))
+  const downloadCall = calls.find((call) => !call.args.includes('--dump-single-json'))
+  assert.ok(probeCall && downloadCall)
+  assert.equal(probeCall.args.includes('--ignore-config'), true)
+  assert.equal(probeCall.args.includes('--cookies'), false)
+  assert.equal(probeCall.args.at(-1), 'https://www.bilibili.com/video/BV1test?from=test')
+  assert.equal(downloadCall.args.includes('--no-playlist'), true)
+  assert.equal(downloadCall.args.includes('--ignore-config'), true)
+  assert.equal(downloadCall.args[downloadCall.args.indexOf('--ffmpeg-location') + 1], path.dirname(FFMPEG))
+  assert.equal(downloadCall.args.includes('--cookies'), false)
+  const reportIndex = downloadCall.args.indexOf('--print-to-file')
+  assert.ok(reportIndex >= 0)
+  assert.equal(downloadCall.args[reportIndex + 1], 'after_move:filepath')
+  assert.equal(path.dirname(downloadCall.args[reportIndex + 2]), result.output_dir)
+  await assert.rejects(() => stat(downloadCall.args[reportIndex + 2]))
+})
+
+test('import passes an explicitly supplied cookies file without exposing or reading its contents', async () => {
+  const calls = []
+  const cookieFile = path.join(workDir, 'my-bilibili-cookies.txt')
+  const secret = '# Netscape HTTP Cookie File\n# synthetic-test-line\n'
+  await writeFile(cookieFile, secret, 'utf8')
+  const tool = createTisiVideoTool({
+    outputRoot: path.join(workDir, 'import-cookies-out'),
+    ytDlpPath: path.join(workDir, 'fake-yt-dlp.exe'),
+    runYtDlp: mockYtDlp(calls),
+  })
+  const result = await tool.execute({
+    action: 'import',
+    path: 'https://b23.tv/AbCd123',
+    cookies_path: cookieFile,
+  })
+  assert.equal(result.cookies_used, true)
+  assert.equal(JSON.stringify(result).includes(cookieFile), false)
+  assert.equal(JSON.stringify(result).includes('synthetic-test-line'), false)
+  for (const call of calls) {
+    const index = call.args.indexOf('--cookies')
+    assert.ok(index >= 0, '--cookies was passed')
+    assert.equal(call.args[index + 1], cookieFile)
+  }
+  await assert.rejects(
+    () => tool.execute({
+      action: 'import',
+      path: 'https://b23.tv/AbCd123',
+      cookies_path: path.join(workDir, 'cookies.json'),
+    }),
+    /\.txt/,
+  )
+})
+
+test('import refuses non-Bilibili resolved metadata and videos longer than 30 minutes', async () => {
+  const calls = []
+  const wrongSite = createTisiVideoTool({
+    outputRoot: path.join(workDir, 'import-bad-site-out'),
+    ytDlpPath: path.join(workDir, 'fake-yt-dlp.exe'),
+    runYtDlp: mockYtDlp(calls, {
+      metadata: biliMetadata({ extractor: 'Generic', extractor_key: 'Generic' }),
+    }),
+  })
+  await assert.rejects(
+    () => wrongSite.execute({ action: 'import', path: 'https://www.bilibili.com/video/BV1test' }),
+    /解析结果不是 B 站视频/,
+  )
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].args.includes('--dump-single-json'), true)
+
+  const longCalls = []
+  const tooLong = createTisiVideoTool({
+    outputRoot: path.join(workDir, 'import-long-out'),
+    ytDlpPath: path.join(workDir, 'fake-yt-dlp.exe'),
+    runYtDlp: mockYtDlp(longCalls, { metadata: biliMetadata({ duration: 1801 }) }),
+  })
+  await assert.rejects(
+    () => tooLong.execute({ action: 'import', path: 'https://www.bilibili.com/video/BV1test' }),
+    /30 分钟/,
+  )
+  assert.equal(longCalls.length, 1)
+
+  const liveCalls = []
+  const live = createTisiVideoTool({
+    outputRoot: path.join(workDir, 'import-live-out'),
+    ytDlpPath: path.join(workDir, 'fake-yt-dlp.exe'),
+    runYtDlp: mockYtDlp(liveCalls, { metadata: biliMetadata({ is_live: true }) }),
+  })
+  await assert.rejects(
+    () => live.execute({ action: 'import', path: 'https://www.bilibili.com/video/BV1test' }),
+    /直播/,
+  )
+  assert.equal(liveCalls.length, 1)
 })

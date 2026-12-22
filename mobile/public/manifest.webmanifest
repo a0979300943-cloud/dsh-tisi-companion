@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "给蒂西捎句话",
+  "short_name": "蒂西",
+  "description": "把文字、链接、图片和视频分享给电脑上的蒂西。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f4ef",
+  "theme_color": "#f5f4ef",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }],
+  "share_target": {
+    "action": "/share",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
+}

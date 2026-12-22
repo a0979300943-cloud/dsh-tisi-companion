@@ -1,0 +1,17 @@
+node_modules/
+*.tgz
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Package runtimes are assembled from the maintainer's Release build, not
+# from test runs or personal data. Do not exclude body/bin/*.exe here:
+# packed releases need the bundled helpers and media executables.
+body/captures/
+body/training/
+body/browser-profile/
+body/tests/out/
+wechat/data/
+微信收件箱/
+runtime/
+*.log

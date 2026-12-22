@@ -2,3 +2,15 @@ node_modules/
 *.tgz
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Generated or personal runtime data.
+body/bin/*.exe
+body/captures/
+body/training/
+body/browser-profile/
+body/tests/out/
+wechat/data/
+微信收件箱/
+runtime/
+*.log

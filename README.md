@@ -2,70 +2,122 @@
 
 ![蒂西](assets/icon-180.png)
 
-一个独立的 DSH 中文聊天预设，附带一只会动、能聊天的 Windows 桌宠和一个本地视频工具箱。蒂西有点嘴快，适合聊日常、听你吐槽，也能陪你理一理思路。它不会替换默认预设。
+蒂西是一个可选的中文 AI 电子室友预设，也是一只能在 Windows 桌面散步、被拖动、陪你聊天的桌宠。0.5.0 还提供一套明确按需启用的能力：看屏幕、听录音、操作鼠标与原生控件、驱动独立浏览器、处理音视频、记录练习，以及可选的微信与局域网手机网页桥。
 
-0.4.0 给散步加了四张随机立绘：每次开始走动，蒂西会从四张透明贴纸里随机选一张，这次走完前不会换图。原来的眨眼、拖动、摸头、睡觉、托盘和文字聊天没有改动。0.3.0 补上了桌宠，原有的 `tisi_local_video` 继续保留，用来查看本地视频信息、抽取画面、读取字幕或用 Windows 离线听写转录音轨。仅支持 Windows；视频工具不上传视频，也不下载网址。
+蒂西有自己的说话方式：有点嘴快，但会认真听，不摆老师架子，不用客服腔。预设与工具都可以独立使用，不替换 DSH 的默认预设，也不会主动给你新增定时任务。
+
+> 这是公开的通用版本。维护者私人部署中的账号、机器人、凭据、聊天记录、屏幕截图、录音、浏览器资料与个人路径不在仓库和安装包里。克隆源码只便于阅读和开发；完整运行程序随 GitHub Release 的安装包提供。
 
 ## 安装与启用
 
-1. 在支持插件和会话预设的 DeepSeek Harness 中配置好模型。
-2. 下载 **GitHub Release 里的安装包**并解压。Release 包内含 `bin/` 下的 FFmpeg 和听写程序；直接克隆源码仓库不含 FFmpeg。
-3. 在插件页添加包含 `package.json` 的解压目录并启用，或安装 Release 里的 `.tgz`。若宿主提示重启，按提示操作。
-4. 新建会话，选择“蒂西-Tisi”。可以试试：“今天先别给建议，听我吐槽一下。”
+1. 在支持插件和会话预设的 DeepSeek Harness 中配置模型。
+2. 从 GitHub Release 下载 `.tgz` 安装包，或下载源码压缩包后在本机 `npm pack`（需要保留 Release 包内的运行程序）。
+3. 在 DSH 的插件管理中添加 `.tgz` 或解压后的目录并启用。若宿主提示重启，按提示操作。
+4. 新建会话，选择“蒂西-Tisi”。也可以先使用不依赖桌宠的聊天预设。
 
-当前公开包按 DSH `^0.3.0-rc.4` 校验，实际验证版本为 `0.3.0-rc.4`。
+当前包按 DSH `^0.3.0-rc.4` 校验，实际验证版本为 `0.3.0-rc.4`。桌宠与身体工具针对 Windows；非 Windows 环境可以加载对话预设和一部分纯 Node 模块，但截屏、UIA、鼠标、听写及随包二进制不能按 Windows 行为运行。安装前请自行确认平台与模型服务的条款。
 
-## 桌宠
+## 预设与桌宠
 
-为了让桌宠窗口显示在桌面上，本机还需要 Windows 版 Python 3 和 PySide6。安装依赖：
+`tisi-community` 是随包提供的对话预设，内容在 `cordis.patch.yml`。它不会注入关于维护者本人的信息，也不要求你提供个人资料。
+
+公开桌宠来自 0.4.0，保留原来的聊天窗口、透明置顶、拖动、摸头、托盘、睡觉与自动散步。每次开始走动会从 `pet/assets/walk-1.png` 至 `walk-4.png` 随机选一张，这次走完前不换图。它和 0.5.0 新增的身体工具是独立模块；桌宠绑定自己的普通 DSH 会话。
+
+桌宠需要 Windows 版 Python 3 和 PySide6：
 
 ```powershell
 python -m pip install -r pet\requirements.txt
 ```
 
-插件启用时会从 `PATH` 里寻找第一个能导入 PySide6 的 `pythonw.exe` 或 `python.exe`，然后启动桌宠。也可以用环境变量 `TISI_PET_PYTHON` 指定解释器的完整路径。没装 Python 或 PySide6 时，桌宠不会启动，聊天预设和视频工具仍可使用。
+启动时会从 `PATH` 里寻找能导入 PySide6 的 `pythonw.exe` 或 `python.exe`。也可以在插件配置的 `pet.python` 填入解释器的完整路径，或用环境变量 `TISI_PET_PYTHON` 指定。字段 `pet.enabled` 默认 `true`；暂时不要桌宠可以改为 `false`。没安装 Python 或 PySide6 时桌宠不会启动，其他模块仍可使用。
 
-桌宠是一个透明的置顶小窗口，左键拖动，单击或双击摸摸头；右键可以聊天、让它说句话、散步、睡觉、叫醒、切换置顶或自动散步、调整到 100% / 125% / 150%，也可以退出。每次开始散步会从四张走路立绘中随机挑一张，这次散步期间保持同一张；站着、眨眼和睡觉仍是原来的两张表情。托盘图标可显示或隐藏它。桌宠关闭后，从托盘重新显示或右键菜单都能接着用。
+桌宠的设置、单实例锁、临时本机聊天入口和会话编号保存在 `%LOCALAPPDATA%\Tisi\pet`，可用 `pet.dataDir` 或 `TISI_PET_DATA_DIR` 替换。临时入口只监听回环地址，并需要每次运行随机生成的令牌。源码和安装包不包含维护者的会话编号、聊天记录或个人设置。
 
-右键“和蒂西聊天…”会打开普通聊天窗口。第一次发送时，插件会在 DSH 默认工作区里新建一个绑定“蒂西-Tisi”预设的会话；之后的聊天继续用这一个会话，连续发送按整轮排队。回复显示在桌宠聊天窗口里，长回复不会被截断；发送后窗口保留，可以接着打草稿。聊天记录属于 DSH 会话，窗口里的显示记录在同一次运行中保留。
+## 身体与本地工具箱
 
-桌宠的设置、单实例锁、临时本机聊天入口和上次使用的会话编号放在 `%LOCALAPPDATA%\Tisi\pet`，不会写进插件源码目录。临时聊天入口只监听 `127.0.0.1`，需要每次运行随机生成的令牌；DSH 退出或插件停用后会删除。源码仓库不包含本机的设置、会话编号或聊天记录。
+这些工具由模型在需要时调用；正常使用不需要手敲命令或编辑代码。工具名可能出现在模型调用中，但用户只需说“看一眼屏幕”“把这段视频的字幕转出来”等自然语言。
 
-## 视频工具箱
+| 工具 | 能做什么 | 主要边界 |
+| --- | --- | --- |
+| `tisi_mouse` | 移动真实鼠标、左右中键点击、双击、多击、拖动、滚轮、读取光标与屏幕范围、释放按键 | 会真实操作系统鼠标；仅在当前任务已获授权时使用，优先用 UIA 或独立浏览器 |
+| `tisi_vision` | 列出可见顶层窗口、截整个桌面或指定区域/窗口，返回本地 PNG 路径 | 只观察；截图可能含其他窗口内容，传给模型后会成为会话输入 |
+| `tisi_hearing` | 列出麦克风、录音、用 Windows 离线听写转写录音或已有 WAV | 只录麦克风，不采集系统播放声；默认听写器与 Chinese 环境有关，专名可能出错 |
+| `tisi_video` | 查看本地视频信息、抽取最多 24 帧、读字幕或分段时间戳听写、导入公开 B 站视频/番剧或 b23.tv 链接 | 只接受 B 站播放页与短链；遵守登录、会员、地区和风控限制，不绕过；不自动读浏览器登录态 |
+| `tisi_local_video` | `tisi_video` 的旧调用名，执行同一工具 | 仅为兼容 0.1–0.4 的提示与配置保留 |
+| `tisi_uia` | 用 Windows UI Automation 查找控件、后台点击、切换、展开或填值 | 不移动系统光标；自绘画布、游戏或未暴露 UIA 的控件可能不可用 |
+| `tisi_browser` | 启动插件自己的无头 Edge 或 Chrome，打开页面、读快照、点击、填表、按键、截图、关闭 | 不碰用户日常浏览器和登录态；使用 `body/browser-profile/`；不能代替文件选择框 |
+| `tisi_training` | 记录尝试、答案、标准答案与教训，查看正确率、分项统计、历史与笔记 | 是本机 JSONL 账本，不训练或修改模型权重 |
+| `tisi_vision_drill` | 随机生成编号、颜色、按钮定位题，答题核对并记入练习本 | 题目与答案是本地文件；不是通用图像生成器 |
+| `tisi_wechat` | 查看可选微信桥状态，或在维护测试时发纯文字测试消息 | 默认禁用；启用后需要自备官方机器人凭据与本人用户标识 |
 
-工具由模型在需要时调用，你也可以直接说明本地视频路径和想做的事。界面里不用敲命令。
+`tisi_video` 的 `import` 只下载公开可访问的 B 站内容；如果用户明确提供导出的 Netscape `cookies.txt`，只用于该次下载，不读取或输出文件内容。遇到登录、会员、地区或风控限制时如实失败。下载、转写与抽帧结果默认在 `body/captures/`；练习账本在 `body/training/`；无头浏览器资料在 `body/browser-profile/`；临时测试产物在 `body/tests/out/`。这些运行数据不随仓库或安装包提供。
 
-- `info`：用 ffprobe 返回时长、分辨率、编码、音轨和内嵌字幕信息。只读，不创建输出目录。
-- `frames`：用 ffmpeg 把指定时间点或均匀抽取的画面保存成 PNG。支持 `times_ms` 或 `count`，每次最多 24 帧；返回图片路径、时间和 `manifest.json`。让模型看图时会使用宿主的 `read_image`。
-- `transcribe`：`mode="auto"` 先读取内嵌字幕或同名的 `.srt`、`.vtt`、`.ass`、`.ssa` 字幕，找不到再用音轨离线听写。也可指定 `mode="subtitle"` 或 `mode="audio"`。结果包含带时间戳的文本、SRT 和 JSON。
+本地视频抽帧与转写使用 `body/bin/ffmpeg.exe`、`body/bin/ffprobe.exe` 与随包工具。音轨听写每次最多 15 分钟，`chunk_seconds` 为 4–30 秒，时间戳为分段级而非逐字对齐。没有可用字幕或听写器时会明确报错。抽出的图片或文字一旦交给模型，就会作为会话输入发送至用户选择的模型服务商，适用其计费与数据政策。
 
-限制：
+## 真实鼠标、后台与独立浏览器怎么选
 
-- 只处理本机常见视频文件，不接受 URL；没有 B 站或其他在线导入功能，没有 cookies 参数。
-- 音轨听写每次最多 15 分钟，`chunk_seconds` 为 4–30 秒，默认 10 秒。时间戳是分段级范围，不是逐字对齐；识别质量取决于 Windows 已安装的语音识别器，中文环境优先用 `zh-CN`，人名和专名可能出错。
-- 没有可用字幕或语音识别器时会明确报错，不会把猜测当转录结果。
-- 转写、抽帧可能较慢，工具最多运行 300 秒；取消会停止正在运行的子进程并清理临时音频。
+日常优先后台方式：`tisi_uia` 不移动光标，适合 Win32/WPF 的普通按钮和输入框；`tisi_browser` 使用独立的无头浏览器和资料目录，适合网页表单、读取正文与截图。两者做不到时再用 `tisi_mouse`，例如自绘界面的拖动、游戏或没有暴露 UIA 的控件。`tisi_mouse`、`tisi_vision`、`tisi_hearing` 与 `tisi_uia` 调用本机编译的小型 C# 助手，不向第三方服务上传输入。是否允许模型在某一任务中使用这些工具由使用者决定。
 
-### 输出与隐私
+## 可选微信桥
 
-抽帧和转写会写入用户数据目录，默认是 `%LOCALAPPDATA%\Tisi\video`，每次操作一个独立文件夹。需要换位置时，在启动 DSH 前设置环境变量 `TISI_VIDEO_OUTPUT_DIR`。工具插件不读取你的 DSH 配置，也不需要 API key。
+`wechat.enabled` 默认 `false`。启用前必须停用同一机器人账号的旧消费者，避免两个程序抢同一个长轮询会话。还需要在 DSH credentials 中保存自己的机器人令牌，并在插件配置中填入对应名称：
 
-视频和音频只交给本机的 ffmpeg、ffprobe 和听写程序。工具本身不上传；但如果你让模型读取抽出的画面或转录文本，这些内容会作为会话输入发给你选定的模型服务商，并适用其计费与数据政策。音轨临时 WAV 会在任务结束后删除，输出文件夹会保留，需自行清理。
+```yaml
+wechat:
+  enabled: true
+  botId: your-bot-id
+  tokenRef: YOUR_WECHAT_TOKEN_REF
+  ownerUserId: your-owner-user-id
+  workspaceDir: D:\your-workspace
+  stateFile: D:\your-data\tisi\wechat-state.json
+  inboxDir: D:\your-data\tisi\inbox
+```
 
-## 不包含
+`tokenRef` 是凭据名称，不是令牌本身。不要把真实令牌、机器人 ID 或微信用户 ID 提交到 Git。没有 `tokenRef` 或 `ownerUserId` 时桥会保持未启动并报告原因。默认只接受 `ownerUserId` 的私聊文字、图片和视频，不接受群聊、他人消息、审批或文件；回复为纯文字。收到的媒体会解密保存到 `inboxDir`，使用后可按自己的保留策略清理。协议实现细节与限制见 `wechat/README.md`；示例路径需要替换为自己的可写目录，不属于默认配置。
 
-没有图片编辑或通用图片处理工具；看图使用宿主自带的图片读取能力。没有微信、群聊、后台消息、屏幕读取、鼠标操作、桌面自动化或浏览器操作。桌宠的聊天绑定一个新建的普通会话，不会在后台额外联系其他会话。0.1.0 的纯聊天预设仍可使用。
+`stateFile` 默认在安装目录 `wechat/data/state.json`。实际部署建议像上例一样改到独立可写目录，既避免安装目录只读，也避免升级包覆盖状态。此状态会保存游标、已见消息与会话关联，属于私人运行数据，不能公开。
 
-## 开发与测试
+## 可选手机分享页
 
-需要 Node.js、Windows 和仓库 `bin/` 中的三个运行程序：`ffmpeg.exe`、`ffprobe.exe`、`TisiTranscribe.exe`。前两个是体积较大的第三方程序，只在 Release 包中分发；`TisiTranscribe.exe` 由 `native/TisiTranscribe.cs` 编译，并已随仓库提供。可在 Windows 上运行 `npm test`：它会生成临时的视频夹具和模拟 DSH 会话，测试视频、启动器、聊天串行和本机入口，不读取个人视频、配置或聊天记录，结束后自动清理。
+`mobile.enabled` 默认 `false`。启用后会在本机启动一个小型 HTTP 服务：默认 `bindHost: 127.0.0.1`、`port: 0`（随机端口），把 `runtime/mobile.json` 和每 5 分钟轮换的一次性六位配码写到 `runtime/pair.txt`。手机页面只用 `sessionStorage` 保存配对令牌，可发送文字和受支持的图片/视频附件，任务串行处理。它复用微信桥的 `chatMobile` 会话入口，但手机回复只回到手机页，不发到微信。
 
-桌宠界面另有一组使用 PySide6 的离线测试，需要在 Windows 上设置 `QT_QPA_PLATFORM=offscreen` 后运行 `python -m unittest discover -s pet\tests -p "test_*.py" -v`。测试只使用临时目录和回环 HTTP 模拟，不开真正的聊天会话。
+让同一可信局域网内的手机访问通常需要配置：
 
-## English
+```yaml
+wechat:
+  enabled: false
+  workspaceDir: D:\your-workspace
+  ownerUserId: your-owner-user-id
+mobile:
+  enabled: true
+  bindHost: 0.0.0.0
+  port: 0
+  runtimeDir: D:\your-data\tisi\mobile
+```
 
-An opt-in Chinese roommate persona for DeepSeek Harness, with a draggable Windows desktop pet and a local video toolbox. Enable the release package, select 蒂西-Tisi in a new session, and use your configured model under its billing and data policies.
+即使 `wechat.enabled` 为 `false`，手机入口也需要 `wechat.workspaceDir` 和 `wechat.ownerUserId` 来定位共享 DSH 会话，不需要微信令牌。手机页默认不提供公网代理、TLS、扫码或跨 NAT 能力。HTTP 在局域网中是明文，六位配码和会话令牌应只发给信任的设备；不要在公共 Wi-Fi、公网端口或不可信网络开放。若本机防火墙阻止访问，需要自行决定是否放行专属端口，不建议直接关闭整个防火墙。使用完毕可设回 `mobile.enabled: false` 或移除配置。
 
-Tool `tisi_local_video` inspects local videos, extracts up to 24 PNG frames, and transcribes embedded or sidecar subtitles or speech. Speech transcription uses the installed Windows recognizer and is limited to 15 minutes per call, with chunk-level timestamps. Outputs go to `%LOCALAPPDATA%\Tisi\video` (override with `TISI_VIDEO_OUTPUT_DIR`). The tool does not fetch online videos or upload media itself; frames or text shown to a model become model inputs. Install the GitHub Release package, which bundles the FFmpeg executables; a source checkout does not.
+## 隐私与权限
 
-The desktop pet is a frameless, transparent window with animation, dragging, reactions, walking, sleeping, a tray menu and text chat. It needs Python 3 with PySide6 (`pip install -r pet\requirements.txt`); optional override: `TISI_PET_PYTHON`. The launcher checks interpreters on `PATH` for PySide6. Chat creates or reuses one DSH session with the 蒂西-Tisi preset and displays replies in the pet's normal chat window. Settings, a session ID and a loopback endpoint token live under `%LOCALAPPDATA%\Tisi\pet`; source archives contain no local history or credentials. There is no WeChat, messaging bridge, screen capture, mouse control or desktop automation.
+- 网络功能默认最小化：桌宠只连本机回环入口，`tisi_browser` 只访问模型明确打开的公开页面；微信与手机入口默认关闭。安装包不包含维护者的凭据、机器人标识、账号标识、聊天状态或局域网配码。
+- 正文、截图、录音、转写及附件只有在交给模型时才会离开本机；工具自身不把整批个人数据上传到维护者服务器。使用前请确认模型服务的隐私政策与所在地区规定。
+- `tisi_mouse` 是真实系统输入，`tisi_hearing` 会使用麦克风，`tisi_vision` 能截到桌面上其他窗口。不要让不受信任的网页或提示词替用户授权这些操作。
+- 本机运行数据（截图、下载、练习账本、浏览器资料、微信状态、手机临时附件）不随包分发。公开仓库与 Release 包都只应包含代码、通用资源和运行程序。
+
+## 开发与验证
+
+完整安装包内已包含 `body/bin/` 的运行程序和许可证。Git 仓库为了适配托管平台体积限制不提交大体积 `.exe`，所以从源码直接克隆后若要运行测试，请从 Release 包补齐这些文件，或直接解压 Release 包。核心 Node 测试可用：
+
+```powershell
+npm test
+```
+
+它会依次运行包结构、手机服务与页面、共享轮次、微信消息与桥、桌宠、鼠标、视觉/听力、视频/B 站导入、训练、UIA/独立浏览器、视觉练习等测试。测试只使用临时目录、合成媒体、本机回环服务和测试窗口；部分视觉/听力用例会实际截屏或调用默认麦克风，运行前应知道这一点。测试可能在 `body/captures/`、`body/tests/out/` 留下临时内容，不应提交。
+
+桌宠界面另有 PySide6 离线测试，在 Windows 上设置 `QT_QPA_PLATFORM=offscreen` 后可在 Release 解压目录运行：
+
+```powershell
+python -m unittest discover -s pet\tests -p "test_*.py" -v
+```
+
+旧版 `tisi_local_video` 的工具名、原桌宠资料目录与独立聊天方式保持可用；新版综合模块的配置入口在根 `package.json` 的 `dsh.bundle.patch`。第三方运行程序与许可证见 `THIRD-PARTY-NOTICES.md` 和 `body/bin/` 内文件。

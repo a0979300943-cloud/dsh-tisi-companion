@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4ef">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>给蒂西捎句话</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="蒂西首页"><img src="/icon.svg" width="38" height="38" alt=""><span>TISI<span class="brand-dot">.</span></span></a>
+      <div class="connection-wrap"><span class="connection" id="connection">等待配对</span><button class="text-button" id="disconnect" type="button" hidden>断开</button></div>
+    </header>
+    <section class="intro" aria-labelledby="page-title">
+      <span class="eyebrow">口袋里的小窗口</span>
+      <h1 id="page-title">给蒂西<br>捎句话<span class="title-dot">。</span></h1>
+      <p>刚看到的、想吐槽的，<br>都可以从这里丢过来。</p>
+      <span class="spark" aria-hidden="true">✳</span>
+    </section>
+    <section class="pair-panel card" id="pair-panel" aria-labelledby="pair-title">
+      <div class="section-heading"><span class="step">01</span><h2 id="pair-title">先和电脑连一下</h2></div>
+      <p class="hint">填入电脑上显示的配对码。连接仅保留在当前标签页。</p>
+      <form id="pair-form" class="pair-form">
+        <label class="sr-only" for="pair-code">配对码</label>
+        <input id="pair-code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128" placeholder="输入配对码" required>
+        <button class="pair-button" id="pair-button" type="submit">连接</button>
+      </form>
+    </section>
+    <section class="composer card" aria-labelledby="compose-title">
+      <div class="section-heading"><span class="step">02</span><h2 id="compose-title">这次想分享什么</h2></div>
+      <form id="compose-form">
+        <label class="sr-only" for="message">发给蒂西的文字</label>
+        <textarea id="message" name="text" rows="6" aria-describedby="counter" placeholder="说两句，或者粘贴一个链接…"></textarea>
+        <div class="compose-meta"><span>确认后才会发送</span><span id="counter">0 / 2000</span></div>
+        <div class="file-preview" id="file-preview" hidden>
+          <img id="preview-image" alt="已选择的图片预览">
+          <video id="preview-video" controls playsinline preload="metadata" hidden></video>
+          <div class="file-detail"><strong id="file-name"></strong><span id="file-size"></span></div>
+          <button class="text-button" id="remove-file" type="button">移除</button>
+        </div>
+        <div class="actions">
+          <label class="attach-button" for="file"><span aria-hidden="true">＋</span> 图片 / 视频<input id="file" type="file" accept="image/png,image/jpeg,image/webp,video/mp4"></label>
+          <button class="send-button" id="send" type="submit" disabled>发给蒂西</button>
+        </div>
+        <p class="file-hint">PNG、JPEG、WebP 或 MP4 · 每次一个 · 最大 32 MiB</p>
+      </form>
+    </section>
+    <p class="status" id="status" role="status" aria-live="polite" aria-atomic="true">先用电脑上的配对码连一下。</p>
+    <section class="reply card" id="reply" aria-labelledby="reply-title" hidden><div class="section-heading"><span class="reply-dot" aria-hidden="true"></span><h2 id="reply-title">蒂西回你了</h2></div><div id="reply-text" class="reply-text"></div></section>
+    <footer>手机这头是你，电脑那头是我。<span aria-hidden="true">✦</span></footer>
+  </main>
+</body>
+</html>
