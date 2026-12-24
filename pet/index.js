@@ -6,13 +6,13 @@ import { startDesktopServer } from './lib/server.js'
 
 const defaultAppDir = fileURLToPath(new URL('.', import.meta.url))
 
-export function apply(ctx, raw = {}) {
+export function apply(ctx, raw = {}, { bridge } = {}) {
   const config = normalizePetConfig(raw)
   if (!config.enabled) return
   ctx.effect(() => {
     let disposed = false
     let instance = null
-    const chat = new PetChat({
+    const standalone = new PetChat({
       controller: ctx.sessionController,
       registry: ctx.workspaceRegistry,
       workspaceDir: config.workspaceDir,
@@ -21,9 +21,21 @@ export function apply(ctx, raw = {}) {
       replyTimeoutMs: config.replyTimeoutMs,
       waitSliceMs: config.waitSliceMs,
     })
+    const shared = typeof bridge?.config?.ownerUserId === 'string' && bridge.config.ownerUserId !== ''
+      && typeof bridge.chatDesktop === 'function' && typeof bridge.chatPetInteraction === 'function'
+    const chat = shared
+      ? (text, signal) => bridge.chatDesktop(text, signal)
+      : (text, signal) => standalone.chat(text, signal)
+    // Before the shared WeChat session exists (or when it cannot be forked),
+    // clicks still get a detached side conversation rather than losing the
+    // short AI reply. Once a forkable shared session appears, use that branch.
+    const interact = (kind, count, signal) => shared && bridge.hasPetInteractionSource?.() !== false
+      ? bridge.chatPetInteraction(kind, count, signal)
+      : standalone.chatPetInteraction(kind, count, signal)
     startDesktopServer({
       config,
-      chat: (text, signal) => chat.chat(text, signal),
+      chat,
+      interact,
     }).then(started => {
       if (disposed) return started.close()
       instance = started

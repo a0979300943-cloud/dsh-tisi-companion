@@ -46,9 +46,10 @@ function readJson(req) {
   })
 }
 
-export async function startDesktopServer({ chat, config }) {
+export async function startDesktopServer({ chat, interact, config }) {
   if (typeof chat !== 'function') throw new TypeError('桌面聊天需要 chat(text, signal) 处理器')
-  if (!config?.endpointFile || !Number.isFinite(config.maxChars) || !Number.isFinite(config.requestTimeoutMs)) {
+  if (!config?.endpointFile || !Number.isFinite(config.maxChars) || !Number.isFinite(config.requestTimeoutMs)
+    || !Number.isFinite(config.interactionTimeoutMs)) {
     throw new TypeError('桌面聊天配置不完整')
   }
   const token = randomBytes(32).toString('hex')
@@ -61,7 +62,9 @@ export async function startDesktopServer({ chat, config }) {
     if (req.method === 'GET' && req.url === '/health') {
       return reply(res, 200, { ok: true, channel: 'tisi-desktop', pid: process.pid })
     }
-    if (req.method !== 'POST' || req.url !== '/chat') return reply(res, 404, { ok: false, error: '接口不存在' })
+    const isChat = req.method === 'POST' && req.url === '/chat'
+    const isInteraction = req.method === 'POST' && req.url === '/interact'
+    if (!isChat && !isInteraction) return reply(res, 404, { ok: false, error: '接口不存在' })
     let body
     try {
       body = await readJson(req)
@@ -70,6 +73,39 @@ export async function startDesktopServer({ chat, config }) {
       if (tooLarge) res.setHeader('Connection', 'close')
       return reply(res, tooLarge ? 413 : 400, { ok: false, error: tooLarge ? '消息太长' : '请求格式不对' })
     }
+    if (isInteraction) {
+      const kind = typeof body.kind === 'string' ? body.kind : ''
+      const count = body.count === undefined ? 1 : body.count
+      if ((kind !== 'pat' && kind !== 'poke') || !Number.isInteger(count) || count < 1 || count > 100) {
+        return reply(res, 400, { ok: false, error: '不支持的桌宠互动' })
+      }
+      if (typeof interact !== 'function') return reply(res, 503, { ok: false, error: '桌宠互动还没有接好' })
+      const controller = new AbortController()
+      active.add(controller)
+      let timer
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort(new Error('pet-interaction-timeout'))
+          reject(new Error(`等桌宠互动回复超时（${Math.round(config.interactionTimeoutMs / 1000)} 秒）`))
+        }, config.interactionTimeoutMs)
+        timer.unref?.()
+      })
+      try {
+        const result = await Promise.race([interact(kind, count, controller.signal), timeout])
+        if (!result || typeof result.text !== 'string' || result.text.trim() === '') {
+          throw new Error('点击互动没有收到文字回复')
+        }
+        reply(res, 200, { ok: true, text: result.text, sessionId: result.sessionId ?? null })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        reply(res, closing ? 503 : 502, { ok: false, error: (message || '桌宠互动暂时不可用').slice(0, 800) })
+      } finally {
+        clearTimeout(timer)
+        active.delete(controller)
+      }
+      return
+    }
+
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     if (text === '') return reply(res, 400, { ok: false, error: '消息不能为空' })
     if (text.length > config.maxChars) return reply(res, 413, { ok: false, error: '消息太长' })
@@ -112,6 +148,7 @@ export async function startDesktopServer({ chat, config }) {
     token,
     pid: process.pid,
     createdAt: new Date().toISOString(),
+    interactionTimeoutMs: config.interactionTimeoutMs,
   }
   try {
     fs.mkdirSync(path.dirname(config.endpointFile), { recursive: true })

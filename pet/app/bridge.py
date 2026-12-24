@@ -35,9 +35,20 @@ class Bridge:
         self.network=QNetworkAccessManager(win)
         self.reply=None
         self.chat_window=None
+        self.interaction_reply=None
+        self.interaction_pending=0
+        self.interaction_inflight_count=0
+        self.interaction_debounce_ms=320
+        self.interaction_timeout_ms=None
         self.timeout=QTimer(win)
         self.timeout.setSingleShot(True)
         self.timeout.timeout.connect(self._timeout_chat)
+        self.interaction_debounce=QTimer(win)
+        self.interaction_debounce.setSingleShot(True)
+        self.interaction_debounce.timeout.connect(self._send_interaction)
+        self.interaction_timeout=QTimer(win)
+        self.interaction_timeout.setSingleShot(True)
+        self.interaction_timeout.timeout.connect(self._timeout_interaction)
 
     def accept(self):
         sock=self.server.nextPendingConnection()
@@ -65,6 +76,87 @@ class Bridge:
             self.chat_window.submitted.connect(self.start)
         self.chat_window.open_chat()
 
+    def _read_endpoint(self):
+        try:
+            endpoint=json.loads(self.endpoint_file.read_text(encoding='utf8'))
+            port=endpoint['port']; token=endpoint['token']
+            if endpoint.get('host')!='127.0.0.1' or not isinstance(port,int) or not 1<=port<=65535 or not isinstance(token,str) or len(token)<32:
+                raise ValueError('bad endpoint')
+            return endpoint
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _post_json(self,endpoint,path,payload):
+        request=QNetworkRequest(QUrl(f"http://127.0.0.1:{endpoint['port']}{path}"))
+        request.setRawHeader(b'Authorization',f"Bearer {endpoint['token']}".encode('ascii'))
+        request.setHeader(QNetworkRequest.ContentTypeHeader,'application/json')
+        request.setRawHeader(b'Cache-Control',b'no-store')
+        data=json.dumps(payload,ensure_ascii=False).encode('utf8')
+        return self.network.post(request,data)
+
+    def interact(self,kind='pat'):
+        """Merge rapid clicks into one short, separate, non-WeChat chat turn."""
+        if kind not in ('pat','poke'): return
+        self.interaction_pending+=1
+        if self.interaction_reply is None:
+            self.interaction_debounce.start(self.interaction_debounce_ms)
+
+    def _send_interaction(self):
+        if self.interaction_reply is not None or self.interaction_pending<=0: return
+        count=self.interaction_pending
+        self.interaction_pending=0
+        endpoint=self._read_endpoint()
+        if endpoint is None:
+            self._fallback_interaction(count); return
+        self.interaction_reply=self._post_json(endpoint,'/interact',{'kind':'pat','count':count})
+        self.interaction_inflight_count=count
+        timeout=self.interaction_timeout_ms
+        if timeout is None:
+            configured=endpoint.get('interactionTimeoutMs',18000)
+            timeout=(configured if isinstance(configured,int) and 100<=configured<=60000 else 18000)+2500
+        self.interaction_timeout.start(timeout)
+        self.interaction_reply.finished.connect(self._finish_interaction)
+
+    def _schedule_next_interaction(self):
+        if self.interaction_pending>0 and self.interaction_reply is None:
+            self.interaction_debounce.start(self.interaction_debounce_ms)
+
+    def _fallback_interaction(self,count):
+        if hasattr(self.win,'pat_fallback'):
+            self.win.pat_fallback(count)
+        else:
+            self.win._say('嗯？叫我啊。',2000)
+
+    def _timeout_interaction(self):
+        reply=self.interaction_reply
+        if reply is None: return
+        self.interaction_reply=None
+        count=self.interaction_inflight_count
+        self.interaction_inflight_count=0
+        reply.abort()
+        reply.deleteLater()
+        self._fallback_interaction(count)
+        self._schedule_next_interaction()
+
+    def _finish_interaction(self):
+        reply=self.interaction_reply
+        if reply is None: return
+        self.interaction_reply=None
+        self.interaction_timeout.stop()
+        count=self.interaction_inflight_count
+        self.interaction_inflight_count=0
+        raw=bytes(reply.readAll())
+        reply.deleteLater()
+        try:
+            result=json.loads(raw.decode('utf8'))
+        except (UnicodeDecodeError,ValueError):
+            result=None
+        if isinstance(result,dict) and result.get('ok') is True and isinstance(result.get('text'),str) and result['text'].strip():
+            self.win.receive(result['text'].strip(),'happy')
+        else:
+            self._fallback_interaction(count)
+        self._schedule_next_interaction()
+
     def start(self,text):
         text=text.strip()
         if not text: return False
@@ -72,20 +164,11 @@ class Bridge:
             self._fail_chat('这句太长了，分两条说。'); return False
         if self.reply is not None:
             self.win._say('还在等上一条回复。'); return False
-        try:
-            endpoint=json.loads(self.endpoint_file.read_text(encoding='utf8'))
-            port=endpoint['port']; token=endpoint['token']
-            if endpoint.get('host')!='127.0.0.1' or not isinstance(port,int) or not 1<=port<=65535 or not isinstance(token,str) or len(token)<32:
-                raise ValueError('bad endpoint')
-        except (OSError, ValueError, KeyError, TypeError):
+        endpoint=self._read_endpoint()
+        if endpoint is None:
             self._fail_chat('还没连上后台，等 DSH 的蒂西插件加载好再试。'); return False
-        request=QNetworkRequest(QUrl(f'http://127.0.0.1:{port}/chat'))
-        request.setRawHeader(b'Authorization',f'Bearer {token}'.encode('ascii'))
-        request.setHeader(QNetworkRequest.ContentTypeHeader,'application/json')
-        request.setRawHeader(b'Cache-Control',b'no-store')
-        data=json.dumps({'text':text},ensure_ascii=False).encode('utf8')
         self.win.receive('','thinking')
-        self.reply=self.network.post(request,data)
+        self.reply=self._post_json(endpoint,'/chat',{'text':text})
         self.timeout.start(195000)
         self.reply.finished.connect(self._finish_chat)
         return True

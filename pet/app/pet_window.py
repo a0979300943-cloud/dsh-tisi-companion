@@ -70,6 +70,7 @@ class PetWindow(QWidget):
         self._dragging = False
         self._drag_origin = QPoint()
         self._press_pos = QPoint()
+        self._drag_last_x = 0
         self._moved = False
         self._vy = 0.0
         self._walk_target: int | None = None
@@ -235,13 +236,22 @@ class PetWindow(QWidget):
         self._vy = 0.0
         self.move(area.center().x() - self.width() // 2, self._ground_y())
 
-    def react(self) -> None:
+    def react(self, kind: str = 'pat') -> None:
         self._walk_target = None
         self._last_interact = time.time()
         self.pet.set_state("happy")
         self.pet.spawn_heart()
+        # 等回复时仍照原来的方式即时反应，不额外显示占位的思考气泡。
         self._say(random.choice(PET_LINES), 2000)
+        bridge = getattr(self, "chat", None)
+        if bridge is not None and bridge.ready:
+            bridge.interact(kind)
         QTimer.singleShot(900, self._back_to_idle)
+
+    def pat_fallback(self, count: int = 1) -> None:
+        self.pet.set_state("idle")
+        line = random.choice(PET_LINES)
+        self._say(line, max(2000, len(line) * 220))
 
     def _back_to_idle(self) -> None:
         if self.pet.state == "happy":
@@ -254,6 +264,7 @@ class PetWindow(QWidget):
             self._dragging = True
             self._moved = False
             self._press_pos = e.globalPosition().toPoint()
+            self._drag_last_x = self._press_pos.x()
             self._drag_origin = self._press_pos - self.pos()
             self._walk_target = None
             self.pet.set_state("drag")
@@ -262,6 +273,9 @@ class PetWindow(QWidget):
     def mouseMoveEvent(self, e) -> None:  # noqa: N802
         if self._dragging:
             pos = e.globalPosition().toPoint()
+            dx = pos.x() - self._drag_last_x
+            self._drag_last_x = pos.x()
+            self.pet.drag_horizontal(dx)
             if (pos - self._press_pos).manhattanLength() > 4:
                 self._moved = True
             self.move(pos - self._drag_origin)
@@ -297,7 +311,7 @@ class PetWindow(QWidget):
         act_talk = menu.addAction("随口一句（本地）")
         act_talk.triggered.connect(lambda: self._say(random.choice(TALK_LINES)))
         act_pet = menu.addAction("摸摸头")
-        act_pet.triggered.connect(self.react)
+        act_pet.triggered.connect(lambda _checked=False: self.react('pat'))
         menu.addSeparator()
 
         act_walk = menu.addAction("散散步")

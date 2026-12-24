@@ -28,5 +28,6 @@ export function normalizePetConfig(raw = {}, { env = process.env } = {}) {
     requestTimeoutMs: boundedInt(config.requestTimeoutMs, 190000, 5000, 600000),
     replyTimeoutMs: boundedInt(config.replyTimeoutMs, 180000, 5000, 600000),
     waitSliceMs: boundedInt(config.waitSliceMs, 10000, 50, 30000),
+    interactionTimeoutMs: boundedInt(config.interactionTimeoutMs, 18000, 100, 60000),
   }
 }
