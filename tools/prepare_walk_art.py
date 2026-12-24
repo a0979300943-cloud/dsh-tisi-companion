@@ -1,8 +1,9 @@
 """把散步立绘的原始奶油色底图制成透明贴纸。
 
-原始图放在根目录 artwork/walk-1.png … walk-4.png，结果写到
-pet/assets/walk-1.png … walk-4.png（私人版写到 assets/）。
-只处理素材，不会改画里的姿势、表情和白色贴纸描边。
+原始图放在素材目录的 source/walk-1.png … walk-4.png，透明结果写到
+同一素材目录的 walk-1.png … walk-4.png（运行时的 assets/）。
+只处理素材，不会改画里的姿势、表情和原图已有的白色贴纸描边。
+walk-2 原图没有白边，生成透明贴纸时补一圈与其余三张相近宽度的白边。
 """
 from __future__ import annotations
 
@@ -12,6 +13,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as nd
+
+
+OUTLINE_RADII = {2: 12}
 
 
 def prepare_image(source: Path) -> Image.Image:
@@ -74,17 +78,33 @@ def default_output(root: Path) -> Path:
     return root / "pet" / "assets" if (root / "pet" / "assets").is_dir() else root / "assets"
 
 
+def add_sticker_outline(image: Image.Image, radius: int) -> Image.Image:
+    """给没有描边的透明贴纸补一圈柔和的白边。"""
+    mask = np.asarray(image.getchannel("A")) > 128
+    distance_from_figure = nd.distance_transform_edt(~mask)
+    expanded = distance_from_figure <= radius
+    outline_alpha = Image.fromarray(np.uint8(expanded) * 255).filter(ImageFilter.GaussianBlur(1.2))
+    outline = Image.new("RGBA", image.size, (255, 255, 255, 0))
+    outline.putalpha(outline_alpha)
+    return Image.alpha_composite(outline, image)
+
+
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
+    output_dir = default_output(root)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, default=root / "artwork")
-    parser.add_argument("--output-dir", type=Path, default=default_output(root))
+    parser.add_argument("--source-dir", type=Path, default=output_dir / "source")
+    parser.add_argument("--output-dir", type=Path, default=output_dir)
+    parser.add_argument("--only", type=int, choices=range(1, 5), help="只重做指定编号的散步立绘")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    for index in range(1, 5):
+    for index in ([args.only] if args.only else range(1, 5)):
         source = args.source_dir / f"walk-{index}.png"
         target = args.output_dir / source.name
-        prepare_image(source).save(target, optimize=True)
+        result = prepare_image(source)
+        if index in OUTLINE_RADII:
+            result = add_sticker_outline(result, OUTLINE_RADII[index])
+        result.save(target, optimize=True)
         print(f"{source.name}: {target} ({target.stat().st_size:,} bytes)")
 
 
