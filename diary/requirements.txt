@@ -1,0 +1,2 @@
+# Optional Windows-only dependency for reading the local WeChat 4.x database.
+wechatauto-replica>=1.2.7.0
