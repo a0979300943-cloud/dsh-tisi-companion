@@ -6,12 +6,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.dirname(HERE)
 const files = [
   'tests/package.test.mjs',
+  'diary/tests/diary.test.mjs',
   'tests/mobile.test.mjs',
   'tests/mobile-turn.test.mjs',
   'tests/mobile-ui.test.mjs',
   'tests/mobile-integration.test.mjs',
   'wechat/tests/share.test.mjs',
   'tests/pet.test.mjs',
+  'tests/pet-interaction.test.mjs',
   'body/tests/mouse-tool.test.mjs',
   'body/tests/vision-hearing.test.mjs',
   'body/tests/video-tool.test.mjs',
